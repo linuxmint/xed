@@ -33,8 +33,11 @@
 #include <glib/gi18n.h>
 #if PYGOBJECT_MAJOR_VERSION > 3 || (PYGOBJECT_MAJOR_VERSION == 3 && PYGOBJECT_MINOR_VERSION > 50)
 #include <girepository/girepository.h>
+#define HAVE_GIREPOSITORY_2 1
 #else
 #include <girepository.h>
+#define gi_repository_require g_irepository_require
+#define gi_repository_require_private g_irepository_require_private
 #endif
 
 #include "xed-plugins-engine.h"
@@ -56,6 +59,7 @@ XedPluginsEngine *default_engine = NULL;
 static void
 xed_plugins_engine_init (XedPluginsEngine *engine)
 {
+    GIRepository *repo;
     gchar *typelib_dir;
     GError *error = NULL;
     const GList *all_plugins, *l;
@@ -70,11 +74,15 @@ xed_plugins_engine_init (XedPluginsEngine *engine)
 
     typelib_dir = g_build_filename (xed_dirs_get_xed_lib_dir (), "girepository-1.0", NULL);
 
-#if PYGOBJECT_MAJOR_VERSION > 3 || (PYGOBJECT_MAJOR_VERSION == 3 && PYGOBJECT_MINOR_VERSION > 50)
-    if (!gi_repository_require_private (gi_repository_dup_default (), typelib_dir, "Xed", "1.0", 0, &error))
+#ifdef HAVE_GIREPOSITORY_2
+    repo = gi_repository_dup_default ();
+    /* gi.require_version() can't see a namespace that's only been loaded privately. */
+    gi_repository_prepend_search_path (repo, typelib_dir);
 #else
-    if (!g_irepository_require_private (g_irepository_get_default (), typelib_dir, "Xed", "1.0", 0, &error))
+    repo = g_object_ref (g_irepository_get_default ());
 #endif
+
+    if (!gi_repository_require_private (repo, typelib_dir, "Xed", "1.0", 0, &error))
     {
         g_warning ("Could not load Xed repository: %s", error->message);
         g_error_free (error);
@@ -84,27 +92,21 @@ xed_plugins_engine_init (XedPluginsEngine *engine)
     g_free (typelib_dir);
 
     /* This should be moved to libpeas */
-#if PYGOBJECT_MAJOR_VERSION > 3 || (PYGOBJECT_MAJOR_VERSION == 3 && PYGOBJECT_MINOR_VERSION > 50)
-    if (!gi_repository_require (gi_repository_dup_default (), "Peas", "1.0", 0, &error))
-#else
-    if (!g_irepository_require (g_irepository_get_default (), "Peas", "1.0", 0, &error))
-#endif
+    if (!gi_repository_require (repo, "Peas", "1.0", 0, &error))
     {
         g_warning ("Could not load Peas repository: %s", error->message);
         g_error_free (error);
         error = NULL;
     }
 
-#if PYGOBJECT_MAJOR_VERSION > 3 || (PYGOBJECT_MAJOR_VERSION == 3 && PYGOBJECT_MINOR_VERSION > 50)
-    if (!gi_repository_require (gi_repository_dup_default (), "PeasGtk", "1.0", 0, &error))
-#else
-    if (!g_irepository_require (g_irepository_get_default (), "PeasGtk", "1.0", 0, &error))
-#endif
+    if (!gi_repository_require (repo, "PeasGtk", "1.0", 0, &error))
     {
         g_warning ("Could not load PeasGtk repository: %s", error->message);
         g_error_free (error);
         error = NULL;
     }
+
+    g_object_unref (repo);
 
     peas_engine_add_search_path (PEAS_ENGINE (engine),
                                  xed_dirs_get_user_plugins_dir (),
