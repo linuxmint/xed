@@ -669,7 +669,9 @@ xed_app_command_line (GApplication            *application,
         g_free (remaining_args);
     }
 
-    g_application_activate (application);
+    /* Not g_application_activate(): since glib 2.85.2 it calls before_emit with
+     * our own platform data, replacing the startup id of the calling instance. */
+    xed_app_activate (application);
     clear_options (XED_APP (application));
 
     return 0;
