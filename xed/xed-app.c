@@ -37,6 +37,10 @@
 #include <libpeas/peas-extension-set.h>
 #include <gtksourceview/gtksource.h>
 
+#ifdef GDK_WINDOWING_X11
+#include <gdk/gdkx.h>
+#endif
+
 #ifdef ENABLE_INTROSPECTION
 #if PYGOBJECT_MAJOR_VERSION > 3 || (PYGOBJECT_MAJOR_VERSION == 3 && PYGOBJECT_MINOR_VERSION > 50)
 #include <girepository/girepository.h>
@@ -403,6 +407,14 @@ is_in_viewport (GtkWindow    *window,
     if (strcmp (cur_name, name) != 0)
     {
         return FALSE;
+    }
+
+    /* Workspaces and window positions are only available under X11 */
+#ifdef GDK_WINDOWING_X11
+    if (!GDK_IS_X11_DISPLAY (display))
+#endif
+    {
+        return TRUE;
     }
 
     /* Check for workspace match */
