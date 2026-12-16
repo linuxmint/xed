@@ -2117,9 +2117,12 @@ file_browser_node_set_from_info (XedFileBrowserStore *model,
             content = g_file_info_get_content_type (info);
         }
 
+        /* Empty files (including the ones created with "New File") are
+         * reported as application/x-zerosize, don't hide them as binary */
         if (!content ||
             g_content_type_is_unknown (content) ||
-            g_content_type_is_a (content, "text/plain"))
+            g_content_type_is_a (content, "text/plain") ||
+            g_content_type_equals (content, "application/x-zerosize"))
         {
             node->flags |= XED_FILE_BROWSER_STORE_FLAG_IS_TEXT;
         }
