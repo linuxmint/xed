@@ -241,6 +241,16 @@ _xed_cmd_view_leave_fullscreen_mode (GtkAction *action,
     g_signal_handlers_unblock_by_func (view_action, G_CALLBACK (_xed_cmd_view_toggle_fullscreen_mode), window);
 }
 
+void
+_xed_cmd_view_always_on_top (GtkAction *action,
+                             XedWindow *window)
+{
+	gboolean active;
+
+	active = gtk_toggle_action_get_active (GTK_TOGGLE_ACTION (action));
+	gtk_window_set_keep_above (GTK_WINDOW (window), active);
+}
+
 static void
 on_language_selected (XedHighlightModeSelector *sel,
                       GtkSourceLanguage          *language,
