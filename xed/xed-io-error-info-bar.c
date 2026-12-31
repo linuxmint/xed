@@ -1120,7 +1120,7 @@ xed_invalid_character_info_bar_new (GFile *location)
     gtk_label_set_selectable (GTK_LABEL (primary_label), TRUE);
 
     secondary_text = _("If you continue saving this file you can corrupt the document. "
-                      " Save anyway?");
+                      "Save anyway?");
     secondary_markup = g_strdup_printf ("<small>%s</small>", secondary_text);
     secondary_label = gtk_label_new (secondary_markup);
     g_free (secondary_markup);
