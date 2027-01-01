@@ -323,15 +323,6 @@ on_enable_tab_scrolling_changed (GSettings   *settings,
 }
 
 static void
-on_max_recents_changed (GSettings   *settings,
-                        const gchar *key,
-                        XedSettings *xs)
-{
-    /* FIXME: we have no way at the moment to trigger the
-     * update of the inline recents in the File menu */
-}
-
-static void
 on_draw_whitespace_changed (GSettings  *settings,
                             const gchar *key,
                             XedSettings *xs)
@@ -401,8 +392,6 @@ xed_settings_init (XedSettings *xs)
     /* ui changes */
     g_signal_connect (xs->priv->ui, "changed::enable-tab-scrolling",
                       G_CALLBACK (on_enable_tab_scrolling_changed), xs);
-    g_signal_connect (xs->priv->ui, "changed::max-recents",
-                      G_CALLBACK (on_max_recents_changed), xs);
 }
 
 static void

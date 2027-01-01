@@ -255,7 +255,9 @@
 		<title>Opening a File</title>
 		<para>To open a file, choose <menuchoice><guimenu>File</guimenu><guimenuitem>Open</guimenuitem></menuchoice> to display the <guilabel>Open File</guilabel> dialog. Select the file that you want to open, then click <guibutton>Open</guibutton>. The file is displayed in the <application>&app;</application> window. </para>
 
-		<para>The application records the paths and filenames of the five most recent files that you edited and displays the files as sub-menu items under the <menuchoice><guimenu>File</guimenu><guimenuitem>Recents</guimenuitem></menuchoice> menu choice.</para>
+		<para>By default, <menuchoice><guimenu>File</guimenu><guimenuitem>Recents</guimenuitem></menuchoice> shows up to ten recently opened files. To show up to 25 files instead, run the following command in a terminal.</para>
+		<para><command>gsettings set org.x.editor.preferences.ui max-recents 25</command></para>
+		<para>The menu updates in all open windows. To restore the default, run <command>gsettings reset org.x.editor.preferences.ui max-recents</command>.</para>
 
 		<note><para>You can open multiple files in <application>&app;</application>. The application adds a tab for each open file to the window. For more on this see <xref linkend="xed-tabs"/>.</para></note>
 
