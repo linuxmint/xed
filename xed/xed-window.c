@@ -277,7 +277,7 @@ xed_window_window_state_event (GtkWidget           *widget,
     window->priv->window_state = event->new_window_state;
     g_settings_set_int (window->priv->window_settings, XED_SETTINGS_WINDOW_STATE, window->priv->window_state);
 
-    return FALSE;
+    return GTK_WIDGET_CLASS (xed_window_parent_class)->window_state_event (widget, event);
 }
 
 static gboolean
@@ -1771,6 +1771,8 @@ update_cursor_position_statusbar (GtkTextBuffer *buffer,
     GtkTextIter start;
     guint tab_size;
     XedView *view;
+    gchar *line_start_text;
+    const gchar *p;
 
     xed_debug (DEBUG_WINDOW);
 
@@ -1791,31 +1793,25 @@ update_cursor_position_statusbar (GtkTextBuffer *buffer,
 
     tab_size = gtk_source_view_get_tab_width (GTK_SOURCE_VIEW(view));
 
-    /* For very long lines (e.g. binary files opened as text), the
-     * character-by-character iteration below becomes extremely slow
-     * and can freeze the UI. Use the offset directly if the line is
-     * too long for the O(n) scan to be practical.
+    /* Walk a plain C string instead of stepping a GtkTextIter one character
+     * at a time: each GtkTextIter call re-validates the iterator and does a
+     * BTree lookup, which gets very slow on long lines (e.g. minified code).
      */
-    if (gtk_text_iter_get_chars_in_line (&start) > 10000)
+    line_start_text = gtk_text_iter_get_slice (&start, &iter);
+
+    for (p = line_start_text; *p != '\0'; p = g_utf8_next_char (p))
     {
-        col = gtk_text_iter_get_line_offset (&iter);
-    }
-    else
-    {
-        while (!gtk_text_iter_equal (&start, &iter))
+        if (g_utf8_get_char (p) == '\t')
         {
-            /* FIXME: Are we Unicode compliant here? */
-            if (gtk_text_iter_get_char (&start) == '\t')
-            {
-                col += (tab_size - (col % tab_size));
-            }
-            else
-            {
-                ++col;
-            }
-            gtk_text_iter_forward_char (&start);
+            col += (tab_size - (col % tab_size));
+        }
+        else
+        {
+            ++col;
         }
     }
+
+    g_free (line_start_text);
 
     xed_statusbar_set_cursor_position (XED_STATUSBAR(window->priv->statusbar), row + 1, col + 1);
 }
