@@ -1145,6 +1145,8 @@ create_menu_bar_and_toolbar (XedWindow *window,
     recent_manager = gtk_recent_manager_get_default ();
     window->priv->recents_handler_id = g_signal_connect(recent_manager, "changed", G_CALLBACK (recent_manager_changed),
                                                         window);
+    g_signal_connect_object (window->priv->ui_settings, "changed::" XED_SETTINGS_MAX_RECENTS,
+                             G_CALLBACK (update_recent_files_menu), window, G_CONNECT_SWAPPED);
     update_recent_files_menu (window);
 
     action_group = gtk_action_group_new ("FavoriteFilesActions");
