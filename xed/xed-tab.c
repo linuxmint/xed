@@ -28,6 +28,7 @@
 
 #include <config.h>
 #include <stdlib.h>
+#include <string.h>
 #include <glib/gi18n.h>
 #include <gio/gio.h>
 
@@ -1961,6 +1962,94 @@ load (XedTab                  *tab,
                                        tab);
 }
 
+/* A NUL byte in the first 8 KB means binary. UTF-16 and UTF-32 text has NUL
+ * bytes too, but starts with a byte order mark. Only local regular files are
+ * checked: reading a pipe or a remote file here could block the window.
+ */
+static gboolean
+file_is_binary (GFile *location)
+{
+    GFileInputStream *stream;
+    guchar buf[8192];
+    gsize bytes_read = 0;
+
+    if (!g_file_is_native (location) ||
+        g_file_query_file_type (location, G_FILE_QUERY_INFO_NONE, NULL) != G_FILE_TYPE_REGULAR)
+    {
+        return FALSE;
+    }
+
+    stream = g_file_read (location, NULL, NULL);
+
+    if (stream == NULL)
+    {
+        return FALSE;
+    }
+
+    g_input_stream_read_all (G_INPUT_STREAM (stream), buf, sizeof (buf), &bytes_read, NULL, NULL);
+    g_object_unref (stream);
+
+    if ((bytes_read >= 2 && (memcmp (buf, "\xff\xfe", 2) == 0 || memcmp (buf, "\xfe\xff", 2) == 0)) ||
+        (bytes_read >= 4 && memcmp (buf, "\0\0\xfe\xff", 4) == 0))
+    {
+        return FALSE;
+    }
+
+    return memchr (buf, '\0', bytes_read) != NULL;
+}
+
+static void
+binary_file_warning_info_bar_response (GtkWidget *info_bar,
+                                       gint       response_id,
+                                       XedTab    *tab)
+{
+    set_info_bar (tab, NULL);
+
+    if (response_id == GTK_RESPONSE_YES)
+    {
+        xed_tab_set_state (tab, XED_TAB_STATE_LOADING);
+        load (tab, NULL, tab->priv->tmp_line_pos);
+    }
+    else
+    {
+        remove_tab (tab);
+    }
+}
+
+static void
+show_binary_file_warning (XedTab *tab,
+                          GFile  *location,
+                          gint    line_pos)
+{
+    GtkWidget *info_bar;
+    GFileInfo *info;
+    const gchar *content_type = NULL;
+
+    info = g_file_query_info (location,
+                              G_FILE_ATTRIBUTE_STANDARD_CONTENT_TYPE,
+                              G_FILE_QUERY_INFO_NONE,
+                              NULL,
+                              NULL);
+
+    if (info != NULL)
+    {
+        content_type = g_file_info_get_content_type (info);
+    }
+
+    info_bar = xed_binary_file_warning_info_bar_new (location, content_type);
+    g_clear_object (&info);
+
+    g_signal_connect (info_bar, "response",
+                      G_CALLBACK (binary_file_warning_info_bar_response), tab);
+
+    /* In this state the empty tab can't be edited or saved over the file. */
+    xed_tab_set_state (tab, XED_TAB_STATE_LOADING_ERROR);
+    tab->priv->tmp_line_pos = line_pos;
+
+    set_info_bar (tab, info_bar);
+    gtk_widget_show (info_bar);
+}
+
 void
 _xed_tab_load (XedTab                  *tab,
                GFile                   *location,
@@ -1990,6 +2079,15 @@ _xed_tab_load (XedTab                  *tab,
     tab->priv->loader = gtk_source_file_loader_new (GTK_SOURCE_BUFFER (doc), file);
 
     _xed_document_set_create (doc, create);
+
+    /* Binary files often have extremely long lines, and drawing those blocks
+     * the whole window. With an encoding the user asked for text.
+     */
+    if (encoding == NULL && file_is_binary (location))
+    {
+        show_binary_file_warning (tab, location, line_pos);
+        return;
+    }
 
     load (tab, encoding, line_pos);
 }
