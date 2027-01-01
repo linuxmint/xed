@@ -45,6 +45,7 @@ struct _XedSearchbarPrivate
     XedSearchMode search_mode;
 
     guint update_occurrence_count_id;
+    gboolean skip_jump_to_match;
 };
 
 G_DEFINE_TYPE_WITH_PRIVATE (XedSearchbar, xed_searchbar, GTK_TYPE_BOX)
@@ -377,6 +378,11 @@ do_find (XedSearchbar *searchbar,
                                   G_CALLBACK (install_occurrence_count_idle), searchbar);
 
         g_object_unref (search_context);
+    }
+
+    if (searchbar->priv->skip_jump_to_match)
+    {
+        return;
     }
 
     if (search_backwards)
@@ -812,7 +818,11 @@ xed_searchbar_show (XedSearchbar  *searchbar,
             escaped_find_text = gtk_source_utils_escape_search_text (find_text);
         }
 
+        /* Setting the text triggers a search. Don't let it jump to a match, as that
+         * would take the selection away from the search entry. */
+        searchbar->priv->skip_jump_to_match = TRUE;
         xed_searchbar_set_search_text (XED_SEARCHBAR (searchbar), escaped_find_text);
+        searchbar->priv->skip_jump_to_match = FALSE;
 
         g_free (escaped_find_text);
     }
